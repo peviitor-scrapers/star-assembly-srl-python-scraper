@@ -2,6 +2,7 @@ import io
 import json
 import sys
 import unittest
+import urllib.error
 import urllib.parse
 from contextlib import redirect_stdout
 from datetime import date, timedelta
@@ -95,10 +96,29 @@ class TestBuildJob(unittest.TestCase):
             self.assertNotIn(key, built)
 
 
+class TestRobustSource(unittest.TestCase):
+    def test_non_json_response_is_reported(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            scraper.api_data("<html>Cloudflare</html>")
+        self.assertIn("Răspuns neașteptat", str(ctx.exception))
+
+    def test_existing_urls_404_means_empty(self):
+        err = urllib.error.HTTPError(scraper.PEVIITOR_SEARCH_URL, 404, "Not Found", {}, None)
+        with patch.object(scraper, "fetch_text", side_effect=err):
+            self.assertEqual(scraper.existing_urls(), set())
+
+    def test_existing_urls_reads_docs(self):
+        url = job()["PositionURI"]
+        payload = {"response": {"docs": [{"url": url}, {"url": "https://alt.example/job"}]}}
+        with patch.object(scraper, "fetch_text", return_value=json.dumps(payload)):
+            self.assertEqual(scraper.existing_urls(), {url, "https://alt.example/job"})
+
+
 class TestMain(unittest.TestCase):
-    def run_main(self, argv):
+    def run_main(self, argv, existing=None):
         out = io.StringIO()
         with patch.object(scraper, "fetch_text", return_value=json.dumps(api_payload())), \
+             patch.object(scraper, "existing_urls", return_value=existing or set()), \
              patch.object(scraper, "upload", return_value='{"count":1}') as upload_mock, \
              patch.object(sys, "argv", ["scraper.py"] + argv), \
              redirect_stdout(out):
@@ -118,6 +138,13 @@ class TestMain(unittest.TestCase):
         self.assertIn("Uploading...", output)
         upload_mock.assert_called_once()
         self.assertEqual(len(upload_mock.call_args[0][0]), 1)
+
+    def test_existing_job_is_not_uploaded_again(self):
+        url = job()["PositionURI"]
+        output, upload_mock = self.run_main(["--upload"], existing={url})
+        self.assertIn("Deja în peviitor (nu se reîncarcă): 1", output)
+        self.assertIn("No valid jobs - nothing to upload.", output)
+        upload_mock.assert_not_called()
 
 
 if __name__ == "__main__":

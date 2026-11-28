@@ -12,9 +12,10 @@ pagina https://jobs.mercedes-benz.com/ pentru organizația Star Assembly SRL
 Deci nu dublăm niciun scraper existent.
 
 Reguli respectate:
-  - numai GET public către sursă;
+  - numai GET public către sursă, cu retry pentru erori temporare;
   - GDPR: nu citim și nu salvăm date de contact, CV-uri sau aplicări;
   - încărcăm doar joburile publicate în ultimele 180 de zile;
+  - anti-dublare: înainte de upload verificăm URL-urile deja prezente în peviitor;
   - dry-run implicit, `--upload` explicit.
 
 Rulare:
@@ -26,6 +27,8 @@ import html
 import json
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -33,9 +36,13 @@ from datetime import date, datetime, timedelta, timezone
 CIF = "31875758"
 COMPANY = "STAR ASSEMBLY SRL"
 SEARCH_ENDPOINT = "https://jobs.api.mercedes-benz.com/search"
+PEVIITOR_SEARCH_URL = "https://api.peviitor.ro/v1/search/?company=STAR%20ASSEMBLY&page=1&rows=100"
 UPLOAD_URL = "https://api.peviitor.ro/v1/scraper/jobs/upload/"
-USER_AGENT = "star-assembly-srl-python-scraper"
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 "
+              "(compatible; peviitor-star-assembly-scraper)")
 FRESH_DAYS = 180
+RETRYABLE = (408, 425, 429, 500, 502, 503, 504)
 
 # Filtrul observat în traficul paginii de căutare Mercedes-Benz pentru Star Assembly.
 ORGANIZATION_MEMBER_CODES = ["RO515800A", "RO515800B"]
@@ -58,11 +65,28 @@ DIACRITICS = str.maketrans({
 })
 
 
-def fetch_text(url):
-    """Download a public page/API response with a plain GET."""
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=90) as response:
-        return response.read().decode("utf-8", "replace")
+def fetch_text(url, attempts=3):
+    """Download a public page/API response; retry transient HTTP/network errors."""
+    last = None
+    for attempt in range(1, attempts + 1):
+        request = urllib.request.Request(url, headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json,text/html;q=0.9,*/*;q=0.8",
+        })
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                return response.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as exc:
+            last = exc
+            if exc.code not in RETRYABLE or attempt == attempts:
+                raise
+        except Exception as exc:
+            last = exc
+            if attempt == attempts:
+                raise
+        print(f"Încercarea {attempt}/{attempts} eșuată pentru {url[:120]}: {last}; reîncerc...")
+        time.sleep(2 ** attempt)
+    raise last
 
 
 def clean_text(value):
@@ -109,6 +133,42 @@ def search_url():
     """Build the public GET URL for the Star Assembly job search."""
     payload = json.dumps(search_params(), separators=(",", ":"), ensure_ascii=False)
     return SEARCH_ENDPOINT + "?data=" + urllib.parse.quote(payload)
+
+
+def api_data(raw):
+    """Parse a JSON response and fail loudly when the source returns HTML/empty."""
+    if raw.lstrip()[:1] not in ("[", "{"):
+        raise RuntimeError(
+            f"Răspuns neașteptat de la Mercedes-Benz (așteptam JSON): {raw[:300]!r}"
+        )
+    try:
+        return json.loads(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"JSON invalid de la Mercedes-Benz: {exc}; răspuns: {raw[:300]!r}") from exc
+
+
+def existing_urls():
+    """Return job URLs already present in peviitor, so the workflow never duplicates."""
+    try:
+        raw = fetch_text(PEVIITOR_SEARCH_URL)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return set()
+        raise RuntimeError(f"Nu pot verifica anti-dublare în peviitor: HTTP {exc.code}") from exc
+    docs = []
+    if raw:
+        start = min([i for i in (raw.find("["), raw.find("{")) if i >= 0] or [-1])
+        if start >= 0:
+            try:
+                parsed = json.loads(raw[start:])
+                if isinstance(parsed, list):
+                    docs = parsed
+                elif isinstance(parsed, dict):
+                    docs = (parsed.get("response") or {}).get("docs") or parsed.get("data") or []
+            except ValueError:
+                docs = []
+    return {clean_text(doc.get("url")) for doc in docs
+            if isinstance(doc, dict) and clean_text(doc.get("url"))}
 
 
 def normalize_locality(raw):
@@ -183,8 +243,7 @@ def upload(jobs):
 
 
 def main():
-    raw = fetch_text(search_url())
-    data = json.loads(raw)
+    data = api_data(fetch_text(search_url()))
     result = data.get("SearchResult") or {}
     items = result.get("SearchResultItems") or []
     parsed = [parse_job(item.get("MatchedObjectDescriptor")) for item in items]
@@ -193,6 +252,10 @@ def main():
     today = date.today()
     fresh = [job for job in target if is_fresh(job, today)]
     stale = [job for job in target if not is_fresh(job, today)]
+
+    existing = existing_urls() if "--upload" in sys.argv else set()
+    duplicate_urls = [job["url"] for job in fresh if job["url"] in existing]
+    fresh = [job for job in fresh if job["url"] not in existing]
     peviitor_jobs = [build_job(job) for job in fresh]
 
     print(f"Sursa: {search_url()}")
@@ -200,6 +263,8 @@ def main():
     print(f"Joburi ale entității {COMPANY} (CIF {CIF}): {len(target)}")
     print(f"Alți angajatori: {len(parsed) - len(target)}")
     print(f"Proaspete (<= {FRESH_DAYS} zile): {len(fresh)} | Mai vechi: {len(stale)}")
+    if "--upload" in sys.argv:
+        print(f"Deja în peviitor (nu se reîncarcă): {len(duplicate_urls)}")
 
     if stale:
         print("\nJoburi mai vechi de 180 de zile (nu se încarcă):")
