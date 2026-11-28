@@ -1,0 +1,19 @@
+name: scrape
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Run tests
+        run: python -m unittest discover tests -v
+      - name: Run scraper
+        run: python scraper.py --upload
