@@ -36,7 +36,7 @@ from datetime import date, datetime, timedelta, timezone
 CIF = "31875758"
 COMPANY = "STAR ASSEMBLY SRL"
 SEARCH_ENDPOINT = "https://jobs.api.mercedes-benz.com/search"
-PEVIITOR_SEARCH_URL = "https://api.peviitor.ro/v1/search/?company=STAR%20ASSEMBLY&page=1&rows=100"
+PEVIITOR_SEARCH_URL = "https://api.peviitor.ro/v1/scraper/jobs/?cif=31875758"
 UPLOAD_URL = "https://api.peviitor.ro/v1/scraper/jobs/upload/"
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 "
