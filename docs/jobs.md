@@ -14,7 +14,7 @@
 
 ## Current Job Listings (1)
 
-_Generated: 2027-01-01T10:03:05.183329+00:00_
+_Generated: 2027-01-01T14:32:26.352336+00:00_
 
 ### Deutschsprachige Spezialisten
 

@@ -12,6 +12,6 @@
   "career": [
     "https://jobs.mercedes-benz.com/"
   ],
-  "scraperFile": "https://github.com/peviitor-scrapers/star-assembly-srl-python-scraper/actions/workflows/scrape.yml",
+  "scraperFile": "https://github.com/peviitor-scrapers/star-assembly-srl-python-scraper",
   "ownJobUrlPrefix": "https://jobs.mercedes-benz.com/"
 }
