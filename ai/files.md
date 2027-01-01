@@ -21,7 +21,7 @@
 
 | File | Description |
 |------|--------------|
-| `config/company.json` | **Single source of truth for company identity.** All scraper code, CI workflows, and the static HTML read from this file. To derive a scraper for a different company, this is the primary file to edit. `scraperFile` must be the GitHub Actions workflow URL (not raw). |
+| `config/company.json` | **Single source of truth for company identity.** All scraper code, CI workflows, and the static HTML read from this file. To derive a scraper for a different company, this is the primary file to edit. `scraperFile` must be the URL of the scraper's GitHub repository. |
 | `config/scraper.json` | Source config: careers-site sitemap/listing/jobArchive URLs, CSS selector cascades, delays, timeouts, `ownJobUrlPrefix`, `defaultLocation`, `defaultWorkmode`, `staleJobDeletion`, `manageCompany` |
 
 ## Test Files — tests/

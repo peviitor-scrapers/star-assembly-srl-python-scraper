@@ -18,12 +18,14 @@
 | website      | string[] | Official company website. Must be valid HTTP/HTTPS URL |
 | career       | string[] | Official career/jobs page. Must be valid HTTP/HTTPS URL |
 | lastScraped  | string   | Date of last scrape in ISO8601 format |
-| scraperFile  | string   | URL to scraper GitHub Actions workflow (no raw) |
+| scraperFile  | string   | URL of the scraper's GitHub repository |
 
 ## Notes
 
 - Fields marked `string[]` are multi-valued arrays stored as arrays in SOLR/OpenSearch
 - Company status "activ" means jobs should be kept, otherwise remove jobs
 - website and career should be canonical URLs without trailing slash
-- **scraperFile**: full URL to the GitHub Actions workflow (no raw), e.g.
-  `https://github.com/peviitor-scrapers/star-assembly-srl-python-scraper/actions/workflows/scrape.yml`
+- **scraperFile**: the URL of the scraper's GitHub repository (decision 2027-01-01), e.g.
+  `https://github.com/peviitor-scrapers/star-assembly-srl-python-scraper`. The scraper sends it with the company
+  core on every real run, so the index always shows the right link (saving it in the admin
+  panel does not reach the index).

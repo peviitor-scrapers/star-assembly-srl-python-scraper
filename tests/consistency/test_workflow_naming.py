@@ -1,5 +1,5 @@
 """Consistency tests for .github/workflows/ naming, plus a check that company.json's
-scraperFile points to a workflow file that actually exists."""
+scraperFile is the URL of this scraper's GitHub repository."""
 
 from __future__ import annotations
 
@@ -29,10 +29,13 @@ def test_no_generic_test_yml():
         "workflow files should be named for what they do, not a generic 'test.yml'"
 
 
-def test_company_scraper_file_points_to_an_existing_workflow():
+def test_company_scraper_file_is_this_repository():
+    """scraperFile = https://github.com/<owner>/<repo> (decision 2027-01-01), never a workflow link."""
     import json
     company = json.loads((ROOT / "config" / "company.json").read_text(encoding="utf-8"))
-    match = _WORKFLOW_LINK_RX.search(company.get("scraperFile", ""))
-    assert match, "config/company.json scraperFile must link to .../actions/workflows/<file>.yml"
-    assert match.group(1) in _workflow_files(), \
-        f"scraperFile links to {match.group(1)}, which is not in .github/workflows/"
+    value = company.get("scraperFile", "")
+    if "{{" in value:
+        return  # the template itself, not yet derived
+    assert re.fullmatch(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+", value), \
+        f"config/company.json scraperFile must be the repository URL, got {value!r}"
+    assert "/actions/" not in value and "raw" not in value
