@@ -1,0 +1,23 @@
+name: Weekly Health Summary
+
+# Every Monday: a digest of the past week's runs and open issues, posted as an issue.
+# The script lives in this repository (.github/scripts/health_summary.py).
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and post the weekly digest
+        run: python3 .github/scripts/health_summary.py
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}

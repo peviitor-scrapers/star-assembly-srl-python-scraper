@@ -1,0 +1,50 @@
+name: Tests
+
+# Runs the test suite on every push and pull request. The HTML report is kept as a run
+# ARTIFACT (30 days); report pages are not committed into the repository.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]" pytest-html
+      - name: Install Chromium for the Playwright tests
+        run: python -m playwright install --with-deps chromium
+      - name: Run tests and build the report
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pytest -q --html=test-report.html --self-contained-html --junitxml=junit.xml
+      - name: Short summary on the run page
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as ET
+          if not os.path.exists("junit.xml"):
+              print("No junit.xml: the tests did not start.")
+          else:
+              s = ET.parse("junit.xml").getroot()
+              s = s.find("testsuite") if s.tag == "testsuites" else s
+              print(f"**Tests:** {s.get('tests')} | failures: {s.get('failures')} | errors: {s.get('errors')} | skipped: {s.get('skipped')}")
+          PY
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: |
+            test-report.html
+            junit.xml
+          retention-days: 30

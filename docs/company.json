@@ -1,0 +1,11 @@
+{
+  "id": "31875758",
+  "company": "STAR ASSEMBLY SRL",
+  "brand": "Star Assembly (Mercedes-Benz)",
+  "status": "activ",
+  "location": ["Sebeș"],
+  "website": ["https://jobs.mercedes-benz.com"],
+  "career": ["https://jobs.mercedes-benz.com/"],
+  "scraperFile": "https://github.com/peviitor-scrapers/star-assembly-srl-python-scraper/actions/workflows/scrape.yml",
+  "ownJobUrlPrefix": "https://jobs.mercedes-benz.com/"
+}
